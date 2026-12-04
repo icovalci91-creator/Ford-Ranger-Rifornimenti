@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="RangerTrack"/>
 <meta name="theme-color" content="#0f0f0f"/>
 <meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"/>
-<title>RangerTrack v2026.11.20-3</title>
+<title>RangerTrack v2026.12.04-1</title>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700;900&family=Barlow:wght@400;500&display=swap"/>
@@ -413,7 +413,8 @@ hr{border:none;border-top:1px solid var(--bd);margin:14px 0}
 </div>
 
 <script>
-const APP_VER='2026.11.20-3';
+const APP_VER='2026.12.04-1';
+const BUILD_WWW=''; // data di impacchettamento nell'app iOS (la scrive mobile/build-www.mjs)
 // ── STORAGE ──────────────────────────────────────────────────────────────────
 const LS={
   get:(k,d)=>{try{const v=localStorage.getItem(k);return v!==null?JSON.parse(v):d}catch{return d}},
@@ -633,7 +634,7 @@ function renderRicalcolo(){
       <div style="display:flex;justify-content:space-between;padding:2px 0"><span style="color:var(--g)">🏢 kWh lavoro (${p.ll.length})</span><span>${fr(p.oldL,p.newL,'')}</span></div>
       ${p.keepL?'<div style="font-size:10px;color:var(--mu);text-align:right">nessuna ricarica al lavoro registrata nel periodo: valore attuale mantenuto</div>':''}
       <div style="display:flex;justify-content:space-between;padding:2px 0;border-top:1px solid var(--bd);margin-top:3px"><span>Costo casa</span><span>€ ${fr(p.h.costoEC,p.costoEC,'')}</span></div>
-      <div style="display:flex;justify-content:space-between;padding:2px 0"><span>Rimborso lavoro</span><span>€ ${fr(p.h.rimborso,p.rimb,'')}</span></div>
+      <div style="display:flex;justify-content:space-between;padding:2px 0"><span>Da pagare all'azienda</span><span>€ ${fr(p.h.rimborso,p.rimb,'')}</span></div>
       ${p.cambia?'':'<div style="font-size:10px;color:var(--g);margin-top:4px">✓ già allineato alle ricariche</div>'}
     </div>`).join('')}
     <div class="brow" style="margin-top:6px">
@@ -881,6 +882,23 @@ function render(){
   }
   try{attachEv()}catch(e){console.error(e)}
   try{siriAggiorna()}catch(e){console.error(e)}
+  el.insertAdjacentHTML('beforeend',`<div id="ver-riga" style="text-align:center;font-size:10px;color:#4a4a4a;padding:22px 0 6px;user-select:text">${testoVersione()}</div>`);
+}
+// ── VERSIONE INSTALLATA (riga discreta in fondo a ogni schermata e nel pannello 💾) ──
+// versione web + quando è arrivata su questo dispositivo; nell'app anche versione/build iOS e data di compilazione
+let verNativa=null;
+(function(){
+  try{const v=LS.get('rt_ver_vista',null);if(!v||v.ver!==APP_VER)localStorage.setItem('rt_ver_vista',JSON.stringify({ver:APP_VER,ts:Date.now()}))}catch{}
+  const c=window.Capacitor,P=c&&c.isNativePlatform&&c.isNativePlatform()&&c.Plugins&&c.Plugins.CloudSync;
+  if(P&&P.appInfo)P.appInfo().then(i=>{verNativa=i;const r=document.getElementById('ver-riga');if(r)r.innerHTML=testoVersione()}).catch(()=>{});
+})();
+function testoVersione(){
+  const dt=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleDateString('it-IT')+' '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})};
+  const vista=LS.get('rt_ver_vista',null),p=[`RangerTrack v${APP_VER}`];
+  if(verNativa&&verNativa.version)p.push(`app ${es(verNativa.version)} (build ${es(verNativa.build)})`+(verNativa.compilata?` del ${dt(verNativa.compilata)}`:BUILD_WWW?` del ${dt(BUILD_WWW)}`:''));
+  else if(BUILD_WWW)p.push('pacchetto del '+dt(BUILD_WWW));
+  if(vista&&vista.ver===APP_VER)p.push('aggiornata qui il '+dt(vista.ts));
+  return p.join(' · ');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -951,7 +969,7 @@ function rStepSum(k){
     const c=cycle.ricCasa,l=cycle.ricLav,cKc=coeffCasaForBim(bimCiclo()),cKl=coeffForBim(bimCiclo());
     return`<div class="ex">
     <div class="exr"><span class="exk">🏠 Casa</span><span class="exv b">${n(c.kwh).toFixed(2)} kWh${cKc>0?` <span style="font-size:12px;color:var(--mu)">· € ${r2(n(c.kwh)*cKc).toFixed(2)}</span>`:''}</span></div>
-    <div class="exr"><span class="exk">🏢 Lavoro</span><span class="exv g">${n(l.kwh).toFixed(2)} kWh${cKl>0?` <span style="font-size:12px;color:var(--mu)">· rimborso € ${r2(n(l.kwh)*cKl).toFixed(2)}</span>`:''}</span></div>
+    <div class="exr"><span class="exk">🏢 Lavoro</span><span class="exv g">${n(l.kwh).toFixed(2)} kWh${cKl>0?` <span style="font-size:12px;color:var(--mu)">· da pagare € ${r2(n(l.kwh)*cKl).toFixed(2)}</span>`:''}</span></div>
     ${c.nRic!==undefined?`<div class="exr"><span class="exk">Ricariche</span><span style="font-size:12px">${(c.nRic||0)+(l.nRic||0)} · ${fd(c.da)} → ${fd(c.a)}${c.manuale||l.manuale?' · <span style="color:var(--o)">corretto a mano</span>':''}</span></div>`:''}
   </div>`;}
   if(k==='ricCasa'){const cK=coeffCasaForBim(bimCiclo());return`<div class="ex">
@@ -1019,7 +1037,7 @@ function rStepForm(k){
           ${x.bim?`<span style="font-size:10px;color:var(--mu)">${es(bimLbl(x.bim))}</span>`:''}${cK?`<span style="font-size:11px">€ ${r2(n(x.r.kwh)*cK).toFixed(2)}</span>`:''}
           <button class="delbtn" onclick="delRicOvunque(${x.r.id})">✕</button></div>`}).join('')}
         <div style="display:flex;justify-content:space-between;padding:6px 0 2px;font-size:12px"><span style="color:var(--b)">🏠 ${plur(lc.length,'ricarica','ricariche')}</span><strong style="color:var(--b)">${tc.toFixed(2)} kWh${cKc?' · € '+r2(tc*cKc).toFixed(2):''}</strong></div>
-        <div style="display:flex;justify-content:space-between;padding:2px 0 6px;font-size:12px"><span style="color:var(--g)">🏢 ${plur(ll.length,'ricarica','ricariche')}</span><strong style="color:var(--g)">${tl.toFixed(2)} kWh${cKl?' · rimborso € '+r2(tl*cKl).toFixed(2):''}</strong></div>
+        <div style="display:flex;justify-content:space-between;padding:2px 0 6px;font-size:12px"><span style="color:var(--g)">🏢 ${plur(ll.length,'ricarica','ricariche')}</span><strong style="color:var(--g)">${tl.toFixed(2)} kWh${cKl?' · da pagare € '+r2(tl*cKl).toFixed(2):''}</strong></div>
         <div style="font-size:10px;color:var(--mu);padding-bottom:6px">Tocca 🏠/🏢 per spostare una ricarica tra casa e lavoro</div></div>`
         :`<div class="empty" style="padding:16px;margin-bottom:10px">Nessuna ricarica in questo periodo.<br/>Caricale da foto (anche tutte insieme) o aggiungile a mano.</div>`}
       ${!cKc&&tc>0?'<div class="warn">⚠️ Imposta €/kWh casa in Bolletta per calcolare i costi</div>':''}
@@ -1082,7 +1100,7 @@ function rFinalSum(){
       ${costKm?`<div><div class="suml">Costo/km</div><div class="sumv">€ ${costKm.toFixed(3)}</div></div>`:''}
     </div>
   </div>
-  ${rimborso>0?`<div class="rbox"><div class="rlbl">💶 Rimborso azienda</div><div class="ramt">€ ${rimborso.toFixed(2)}</div><div class="rdet">${kwhLav.toFixed(2)} kWh × € ${cK.toFixed(5)}/kWh</div></div>`:''}
+  ${rimborso>0?`<div class="rbox"><div class="rlbl">💶 Da pagare all'azienda (corrente al lavoro)</div><div class="ramt">€ ${rimborso.toFixed(2)}</div><div class="rdet">${kwhLav.toFixed(2)} kWh × € ${cK.toFixed(5)}/kWh</div></div>`:''}
   <button class="btn bo" onclick="saveFinal()" style="margin-bottom:8px">💾 Salva nel Registro</button>
   <button class="btn bgh" onclick="resetCycle()">Annulla</button>`;
 }
@@ -1188,7 +1206,7 @@ function bimByKey(k){return bimArch.find(b=>b.key===k)||null}
 // ricariche che non stanno in nessun bimestre (data illeggibile o nel futuro): vanno corrette
 function ricDaCorreggere(){const cur=curBim();return ricAz.filter(r=>{const k=bimOfRic(r);return !k||k>cur})}
 // cose da fare sui rimborsi (stesse regole per il riquadro "Da fare" e per il pallino sul tab)
-// totale dei rimborsi non ancora incassati (bimestri chiusi) + quanto sta maturando il bimestre in corso
+// totale dei rimborsi ancora da pagare all'azienda (bimestri chiusi) + quanto sta maturando il bimestre in corso
 function totaleNonPagato(maturato){
   const df=daFareRimborso(),somma=a=>a.reduce((t,v)=>t+v,0);
   const inv=df.attesaPag.map(b=>b.inviatoImporto??arrot(b.totImp));
@@ -1205,11 +1223,11 @@ function rTotaleNonPagato(maturato){
     <span>${ico} ${lbl}${nn?` <span style="color:var(--mu)">(${nn})</span>`:''}${nota?` <span style="color:var(--mu);font-size:10px">${nota}</span>`:''}</span><strong style="color:${col};white-space:nowrap">€ ${v},00</strong></div>`:'';
   return`<div style="background:rgba(59,130,246,.07);border:1px solid var(--b);border-radius:8px;padding:12px 14px;margin-bottom:10px;font-size:12px">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin-bottom:6px">
-      <div><div style="font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--b)">💶 Da incassare in totale</div>
+      <div><div style="font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--b)">💶 Da pagare all'azienda in totale</div>
       <div style="font-size:10px;color:var(--mu)">bimestri chiusi non ancora pagati</div></div>
-      <div style="font-family:'Barlow Condensed',sans-serif;font-size:30px;font-weight:900;color:var(--b);line-height:1">€ ${T.chiusi},00</div>
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:30px;font-weight:900;color:var(--b);line-height:1;white-space:nowrap">€ ${T.chiusi},00</div>
     </div>
-    ${riga('⏳','Inviati, in attesa di pagamento',T.nInv,T.inviati,'var(--b)',T.nInv?`· il più vecchio da ${T.vecchio} gg`:'')}
+    ${riga('⏳','Report inviati, da pagare',T.nInv,T.inviati,'var(--b)',T.nInv?`· il più vecchio da ${T.vecchio} gg`:'')}
     ${riga('📤','Da inviare',T.nDaInv,T.daInviare,'var(--o)')}
     ${riga('🧾','In attesa di bolletta (stima)',T.nStima,T.stima,'var(--mu)')}
     ${T.inCorso?`<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px dashed var(--bd);color:var(--mu)">
@@ -1277,7 +1295,7 @@ function rRimborso(){
     <span style="flex:1">📤 <strong>${es(b.label)}</strong> · € ${arrot(b.totImp)},00 · pronto da inviare</span>
     <button class="btn bg bsm" onclick="apriInvio('${b.key}')">📤 Invia</button></div>`));
   df.attesaPag.forEach(b=>{const g=giorniDa(b.inviato);righe.push(`<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--bd)">
-    <span style="flex:1">⏳ <strong>${es(b.label)}</strong> · € ${b.inviatoImporto??arrot(b.totImp)},00 · inviato il ${fd(b.inviato)} <span style="color:${g>=GIORNI_SOLLECITO?'var(--r)':'var(--mu)'}">(${g} gg${g>=GIORNI_SOLLECITO?', sollecita':''})</span></span>
+    <span style="flex:1">⏳ <strong>${es(b.label)}</strong> · € ${b.inviatoImporto??arrot(b.totImp)},00 · inviato il ${fd(b.inviato)} <span style="color:${g>=GIORNI_SOLLECITO?'var(--r)':'var(--mu)'}">(${g} gg${g>=GIORNI_SOLLECITO?', da pagare':''})</span></span>
     <button class="btn bg bsm" onclick="openPagMo('${b.key}')">✓ Pagato</button></div>`)});
   df.bolletta.forEach(b=>righe.push(`<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--bd)">
     <span style="flex:1">🧾 <strong>${es(b.label)}</strong> · € ${arrot(b.totImp)},00 stimato · manca la bolletta</span>
@@ -1608,7 +1626,7 @@ function aggiornaBadgeRimborso(){
 // ══════════════════════════════════════════════════════════════════════════════
 // colori di identità dell'app, un tono più scuri: validati per daltonismo e contrasto sullo sfondo scuro
 const GC={benz:'#ea580c',casa:'#3b82f6',lav:'#16a34a'};
-const GL={benz:'Benzina',casa:'Casa',lav:'Lavoro (rimborsato)'};
+const GL={benz:'Benzina',casa:'Casa',lav:'Lavoro (corrente aziendale)'};
 let gSel=null,gTab=false;
 function datiMensili(){
   const per={};
@@ -1910,11 +1928,11 @@ function rStatistiche(){
       <div class="seg seg-st" style="margin:0">${per('tutto','Tutto')}${per('12m','12 mesi')}${per('anno','Quest\'anno')}</div></div>`;
   if(!T.nC)return h+'<div class="empty">Nessun ciclo in questo periodo.</div></div>';
   h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-    ${tile('Costo per km',T.ekm!==null?'€ '+fN(T.ekm,3):'—',T.ekmNetto!==null?'a tuo carico € '+fN(T.ekmNetto,3)+'/km':'km non inseriti','var(--o)')}
+    ${tile('Costo per km',T.ekm!==null?'€ '+fN(T.ekm,3):'—',T.ekmNetto!==null?'benzina e corrente comprese':'km non inseriti','var(--o)')}
     ${tile('Km percorsi',Math.round(T.km).toLocaleString('it-IT'),T.nC?'media '+Math.round(T.km/T.nC)+' km a ciclo':'')}
     ${tile('Consumo benzina',T.cons!==null?fN(T.cons,1)+' <span style="font-size:13px;font-weight:600">L/100km</span>':'—',T.prezzo?'prezzo medio € '+fN(T.prezzo,3)+'/L':'solo km a motore termico')}
     ${tile('Km in elettrico',T.quota!==null?fN(T.quota*100,0)+'%':'—',Math.round(T.kmEl).toLocaleString('it-IT')+' km elettrici','var(--g)')}
-    ${tile('Spesa mensile','€ '+fN(T.tot/T.mesi,0),'a tuo carico € '+fN((T.benz+T.casa)/T.mesi,0)+' · '+T.mesi+(T.mesi===1?' mese':' mesi'))}
+    ${tile('Spesa mensile','€ '+fN(T.tot/T.mesi,0),'media su '+T.mesi+(T.mesi===1?' mese':' mesi'))}
     ${tile('Tra due pieni',T.ggMedi!==null?fN(T.ggMedi,0)+' <span style="font-size:13px;font-weight:600">giorni</span>':'—',plur(T.nC,'rifornimento','rifornimenti'))}
   </div>`;
   // da dove vengono i soldi
@@ -1922,14 +1940,14 @@ function rStatistiche(){
     <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:6px 0 8px;background:var(--bg3)">${['benz','casa','lav'].map(k=>T.tot>0&&T[k]>0?`<div style="width:${T[k]/T.tot*100}%;background:${GC[k]}"></div>`:'').join('')}</div>
     ${['benz','casa','lav'].map(k=>`<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GC[k]};margin-right:6px"></span>${GL[k]}</span><span>${eur(T[k],2)} <span style="color:var(--mu);font-size:10px">${T.tot>0?fN(T[k]/T.tot*100,0)+'%':''}</span></span></div>`).join('')}
     <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;padding-top:5px;margin-top:3px;border-top:1px solid var(--bd)"><span>Totale</span><span>${eur(T.tot,2)}</span></div>
-    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mu);padding-top:2px"><span>di cui a tuo carico (benzina + casa)</span><span>${eur(T.benz+T.casa,2)}</span></div>`;
+    `;
   // energia e rimborsi
   h+=`<div style="font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--mu);margin:16px 0 4px">Energia e rimborsi</div>
     ${riga('🏠 Ricariche a casa',fN(T.kwhC,1)+' kWh'+(T.kwhC>0?' · € '+fN(T.casa/T.kwhC,3)+'/kWh':''),'var(--b)')}
     ${riga('🏢 Ricariche al lavoro',fN(T.kwhL,1)+' kWh'+(T.kwhL>0?' · € '+fN(T.lav/T.kwhL,3)+'/kWh':''),'var(--g)')}
     ${kwhTot>0?`<div style="display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 0 2px;background:var(--bg3)"><div style="width:${pc}%;background:${GC.casa}"></div><div style="width:${100-pc}%;background:${GC.lav}"></div></div>`:''}
-    ${riga('💶 Rimborsi incassati (bimestri pagati)','<strong>'+eur(incassato,0)+'</strong>')}
-    ${riga('⏳ Da incassare (chiusi)','<strong>'+eur(NP.chiusi,0)+'</strong>',NP.chiusi?'var(--o)':'')}
+    ${riga('💶 Già pagati all\'azienda (bimestri)','<strong>'+eur(incassato,0)+'</strong>')}
+    ${riga('⏳ Da pagare all\'azienda (chiusi)','<strong>'+eur(NP.chiusi,0)+'</strong>',NP.chiusi?'var(--o)':'')}
     ${T.eqBenz!==null&&T.energia>0?riga('⚡ Elettrico vs benzina',`<span title="">${eur(T.eqBenz,0)} a benzina → ${eur(T.energia,0)} di energia</span>`,'var(--g)')+`<div style="font-size:10px;color:var(--mu);text-align:right">stima: gli stessi km elettrici fatti a benzina, al consumo medio del periodo</div>`:''}`;
   // record
   h+=`<div style="font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--mu);margin:16px 0 4px">Record</div>
@@ -1962,7 +1980,7 @@ function rStoricoCicli(){
     <div class="sc"><div class="slbl">Cicli</div><div class="sval">${hist.length}</div></div>
     <div class="sc"><div class="slbl">Tot. Benzina</div><div class="sval" style="color:var(--o)">€${totB.toFixed(0)}</div></div>
     <div class="sc"><div class="slbl">Elettrico Casa</div><div class="sval" style="color:var(--b)">€${totEC.toFixed(0)}</div></div>
-    <div class="sc"><div class="slbl">Rimborso Az.</div><div class="sval">€${totR.toFixed(0)}</div></div>
+    <div class="sc"><div class="slbl">Corrente lavoro</div><div class="sval">€${totR.toFixed(0)}</div></div>
   </div>
   <div style="background:rgba(249,115,22,.08);border:1px solid var(--o);border-radius:8px;padding:12px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
     <div><div style="font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--o)">Costo totale veicolo</div>
@@ -3227,11 +3245,11 @@ function siriTesto(){
   p.push(ric.length?`Bimestre di ${bimParlato(k)}: ${plur(ric.length,'ricarica','ricariche')} al lavoro, ${String(kwh).replace('.',',')} kilowattora, maturati circa ${euroParlati(kwh*cK)}.`
     :`Bimestre di ${bimParlato(k)}: nessuna ricarica al lavoro finora.`);
   if(df.invia.length)p.push('Da inviare: '+df.invia.map(b=>`${bimParlato(b.key)}, ${euroParlati(arrot(b.totImp))}`).join('; ')+'.');
-  if(df.attesaPag.length)p.push('In attesa di pagamento: '+df.attesaPag.map(b=>{const g=giorniDa(b.inviato);return`${bimParlato(b.key)}, ${euroParlati(b.inviatoImporto??arrot(b.totImp))}, inviato ${g===0?'oggi':g===1?'ieri':g+' giorni fa'}`}).join('; ')+'.');
+  if(df.attesaPag.length)p.push('Report inviati, da pagare: '+df.attesaPag.map(b=>{const g=giorniDa(b.inviato);return`${bimParlato(b.key)}, ${euroParlati(b.inviatoImporto??arrot(b.totImp))}, inviato ${g===0?'oggi':g===1?'ieri':g+' giorni fa'}`}).join('; ')+'.');
   if(df.bolletta.length)p.push('In attesa di bolletta: '+df.bolletta.map(b=>bimParlato(b.key)).join(', ')+'.');
   const T=totaleNonPagato(kwh*cK);
-  if(T.chiusi)p.push(`In totale devi ancora incassare ${euroParlati(T.chiusi)}, senza contare il bimestre in corso.`);
-  else p.push('Nessun rimborso da inviare o da incassare.');
+  if(T.chiusi)p.push(`In totale devi ancora pagare all'azienda ${euroParlati(T.chiusi)}, senza contare il bimestre in corso.`);
+  else p.push('Non hai niente da pagare all\'azienda.');
   return p.join(' ');
 }
 function siriAggiorna(){
@@ -3269,7 +3287,7 @@ function fillBkSum(){
     <div>⚡ €/kWh az.: <strong>${costoKwh||'—'}</strong></div>
     <div>🏠 €/kWh casa: <strong>${LS.get('rt_kwh_casa','')||'—'}</strong></div>
     <div style="margin-top:6px;color:${bkColor}">Ultimo backup: <strong>${bkTxt}</strong></div>
-    <div style="margin-top:6px;color:var(--mu);font-size:10px">Versione app: ${APP_VER}</div>${rSyncBox()}`;
+    <div style="margin-top:6px;color:var(--mu);font-size:10px">${testoVersione()}</div>${rSyncBox()}`;
 }
 function datiBackup(){
   return{version:3,exportDate:new Date().toISOString(),

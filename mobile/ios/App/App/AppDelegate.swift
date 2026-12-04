@@ -115,7 +115,8 @@ public class CloudSyncPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "readAll", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "writeBackup", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "listBackups", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "readBackup", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "readBackup", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appInfo", returnType: CAPPluginReturnPromise)
     ]
     // le chiamate a iCloud possono bloccare: mai sul thread principale
     private let coda = DispatchQueue(label: "app.rangertrack.cloudsync")
@@ -218,6 +219,20 @@ public class CloudSyncPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve(["files": files, "pending": inArrivo])
         }
+    }
+
+    /// versione, build e data di compilazione dell'app installata (per la riga "versione" nell'app)
+    @objc func appInfo(_ call: CAPPluginCall) {
+        let info = Bundle.main.infoDictionary ?? [:]
+        var compilata: Double = 0
+        if let exe = Bundle.main.executableURL,
+           let attr = try? FileManager.default.attributesOfItem(atPath: exe.path),
+           let d = (attr[.creationDate] as? Date) ?? (attr[.modificationDate] as? Date) {
+            compilata = d.timeIntervalSince1970 * 1000
+        }
+        call.resolve(["version": info["CFBundleShortVersionString"] as? String ?? "",
+                      "build": info["CFBundleVersion"] as? String ?? "",
+                      "compilata": compilata])
     }
 
     /// salva un backup e tiene solo gli ultimi `keep` dello stesso dispositivo (nomi che finiscono con `gruppo`)
@@ -418,7 +433,7 @@ struct RangerScorciatoie: AppShortcutsProvider {
         AppShortcut(intent: RimborsoIntent(), phrases: [
             "Rimborso \(.applicationName)",
             "Situazione rimborso in \(.applicationName)",
-            "Quanto mi devono in \(.applicationName)"
+            "Quanto devo all'azienda in \(.applicationName)"
         ])
     }
 }
